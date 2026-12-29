@@ -1,0 +1,45 @@
+name: CI-CD
+on:
+  push:
+    branches: [main]
+
+jobs:
+  tests:
+    name: 1-2. Modèle + Tests API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: pytest -v
+
+  build:
+    name: 3. Build Docker
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t fruits-ia .
+
+  deploy:
+    name: 4. Déploiement Hugging Face Spaces
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install huggingface_hub
+      - name: Envoi de la page vers le Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          SPACE_ID: ${{ vars.SPACE_ID }}
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          sed -i "s|__API_URL__|$API_URL|" space/index.html
+          python -c "
+          import os
+          from huggingface_hub import HfApi
+          HfApi().upload_folder(folder_path='space', repo_id=os.environ['SPACE_ID'], repo_type='space')
+          "

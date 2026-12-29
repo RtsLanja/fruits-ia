@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fruits et légumes IA</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:16px;background:#fff;color:#222}
+  img{max-width:100%;margin-top:12px;border-radius:8px}
+</style>
+</head>
+<body>
+<h1>Fruits et légumes</h1>
+<p>Choisis une photo. La première réponse peut prendre 1 minute (le serveur se réveille).</p>
+<input type="file" id="photo" accept="image/*">
+<img id="apercu" alt="" hidden>
+<h2 id="verdict"></h2>
+<ul id="top3"></ul>
+<script>
+const API = "__API_URL__";
+const $ = id => document.getElementById(id);
+$("photo").onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  $("apercu").src = URL.createObjectURL(f);
+  $("apercu").hidden = false;
+  $("verdict").textContent = "Analyse...";
+  $("top3").replaceChildren();
+  try {
+    const donnees = new FormData();
+    donnees.append("file", f);
+    const r = await fetch(API.replace(/\/$/, "") + "/predict", {method: "POST", body: donnees});
+    if (!r.ok) throw new Error(r.status);
+    const res = await r.json();
+    $("verdict").textContent = res.verdict;
+    for (const c of res.top3) {
+      const li = document.createElement("li");
+      li.textContent = `${c.classe} : ${Math.round(c.confiance * 100)} %`;
+      $("top3").append(li);
+    }
+  } catch (err) {
+    $("verdict").textContent = "Erreur : réessaie dans un instant.";
+  }
+};
+</script>
+</body>
+</html>
