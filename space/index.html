@@ -75,6 +75,7 @@
 
   <script>
     const API = "__API_URL__";
+    const API_PLACEHOLDER = "__API_" + "URL__";
     const $ = id => document.getElementById(id);
     const input = $("photo");
     const dropzone = $("dropzone");
@@ -167,7 +168,7 @@
 
     $("analyze").addEventListener("click", async () => {
       if (!selectedFile || isLoading) return;
-      if (!API || API === "__API_URL__") {
+      if (!API || API === API_PLACEHOLDER) {
         showNotice("Le service d'analyse n'est pas encore configuré.");
         return;
       }
