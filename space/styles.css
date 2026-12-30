@@ -213,6 +213,21 @@ h2 { margin: 0; font-size: 18px; letter-spacing: -.025em; }
 .footnote { margin: 20px 0 0; color: #8a958c; font-size: 11px; line-height: 1.5; }
 .footer { padding: 23px 0 30px; color: #879188; font-size: 11px; text-align: center; }
 
+.classes-section {
+  margin-top: 20px;
+  padding: 25px clamp(24px, 4vw, 38px);
+  border: 1px solid #e8ebe3;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 8px 28px #253c2508;
+}
+
+.classes-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.classes-heading h2 { font-size: 16px; }
+.classes-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.class-list { display: flex; flex-wrap: wrap; gap: 9px; margin: 19px 0 0; padding: 0; list-style: none; }
+.class-list li { padding: 8px 12px; border: 1px solid #e5ece1; border-radius: 999px; background: #f7faf5; color: #405648; font-size: 12px; }
+
 @media (max-width: 700px) {
   .page { width: min(100% - 28px, 520px); }
   .topbar { padding: 18px 0; }
@@ -224,6 +239,7 @@ h2 { margin: 0; font-size: 18px; letter-spacing: -.025em; }
   .result-panel { border-top: 1px solid var(--line); border-left: 0; }
   .dropzone { min-height: 245px; }
   .empty-result { min-height: 210px; }
+  .classes-section { padding: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
