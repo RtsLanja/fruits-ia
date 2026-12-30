@@ -1,47 +1,199 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fruits et légumes IA</title>
-<style>
-  body{font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:16px;background:#fff;color:#222}
-  img{max-width:100%;margin-top:12px;border-radius:8px}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7ef">
+  <title>Fruits-ia — Classification d'images</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<h1>Fruits et légumes</h1>
-<p>Choisis une photo. La première réponse peut prendre 1 minute (le serveur se réveille).</p>
-<input type="file" id="photo" accept="image/*">
-<img id="apercu" alt="" hidden>
-<h2 id="verdict"></h2>
-<ul id="top3"></ul>
-<script>
-const API = "__API_URL__";
-const $ = id => document.getElementById(id);
-$("photo").onchange = async e => {
-  const f = e.target.files[0];
-  if (!f) return;
-  $("apercu").src = URL.createObjectURL(f);
-  $("apercu").hidden = false;
-  $("verdict").textContent = "Analyse...";
-  $("top3").replaceChildren();
-  try {
-    const donnees = new FormData();
-    donnees.append("file", f);
-    const r = await fetch(API.replace(/\/$/, "") + "/predict", {method: "POST", body: donnees});
-    if (!r.ok) throw new Error(r.status);
-    const res = await r.json();
-    $("verdict").textContent = res.verdict;
-    for (const c of res.top3) {
-      const li = document.createElement("li");
-      li.textContent = `${c.classe} : ${Math.round(c.confiance * 100)} %`;
-      $("top3").append(li);
+  <div class="page">
+    <header class="topbar">
+      <div class="brand"><span>Fruits</span><span class="brand-accent">-ia</span></div>
+      <div class="top-note"><span class="status-dot" aria-hidden="true"></span>Modèle de classification</div>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">Projet de classification d'images</p>
+        <h1 id="page-title">Fruits-ia</h1>
+        <p class="intro-copy">Sélectionnez une image pour obtenir la prédiction du modèle et ses trois meilleures correspondances. La première requête peut prendre jusqu'à une minute pendant le démarrage du service.</p>
+      </section>
+
+      <section class="workspace" aria-label="Identification d'un fruit ou légume">
+        <div class="upload-panel">
+          <div class="section-heading">
+            <span class="step" aria-hidden="true">01</span>
+            <div><h2>Ajoutez une photo</h2><p class="section-subtitle">Choisissez une image nette et bien éclairée.</p></div>
+          </div>
+
+          <label class="dropzone" id="dropzone" for="photo">
+            <input class="file-input" type="file" id="photo" accept="image/*" aria-label="Choisir une photo de fruit ou légume">
+            <span class="upload-icon" aria-hidden="true">↑</span>
+            <p class="drop-title">Déposez votre photo ici</p>
+            <p class="drop-copy">ou <span class="browse-link">parcourez vos fichiers</span></p>
+            <span class="file-hint">JPG, PNG ou WEBP · Une seule image</span>
+            <span class="preview" id="preview" hidden>
+              <img id="preview-image" alt="Aperçu de la photo sélectionnée">
+              <span class="preview-caption">
+                <span class="file-name" id="file-name"></span>
+                <span class="change-link">Changer</span>
+              </span>
+            </span>
+          </label>
+
+          <button class="analyze-button" id="analyze" type="button" disabled>
+            <span id="button-icon" aria-hidden="true">✦</span><span id="button-text">Analyser l'image</span>
+          </button>
+          <p class="notice" id="notice" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="result-panel" aria-live="polite">
+          <p class="result-label">Votre résultat</p>
+          <div class="empty-result" id="empty-result">
+            <div class="empty-art" aria-hidden="true">🥑</div>
+            <strong>En attente d'une image</strong>
+            <p>La prédiction et les meilleures correspondances apparaîtront ici après l'analyse.</p>
+          </div>
+          <div class="results" id="results" hidden>
+            <div class="verdict-card">
+              <p class="verdict-caption">Prédiction principale</p>
+              <p class="verdict" id="verdict"></p>
+              <p class="uncertain-note" id="uncertain-note" hidden>La photo ne permet pas une identification certaine. Essayez avec une image plus nette.</p>
+            </div>
+            <h3 class="ranking-title">Autres correspondances</h3>
+            <ul class="ranking" id="ranking"></ul>
+            <p class="footnote">Les résultats sont des estimations générées par intelligence artificielle.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">Fruits-ia · Classification d'images de fruits et légumes</footer>
+  </div>
+
+  <script>
+    const API = "__API_URL__";
+    const $ = id => document.getElementById(id);
+    const input = $("photo");
+    const dropzone = $("dropzone");
+    let selectedFile;
+    let previewUrl;
+    let isLoading = false;
+
+    function showNotice(message = "") {
+      $("notice").textContent = message;
     }
-  } catch (err) {
-    $("verdict").textContent = "Erreur : réessaie dans un instant.";
-  }
-};
-</script>
+
+    function selectFile(file) {
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        showNotice("Choisissez un fichier image pour continuer.");
+        return;
+      }
+
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      selectedFile = file;
+      previewUrl = URL.createObjectURL(file);
+      $("preview-image").src = previewUrl;
+      $("file-name").textContent = file.name;
+      $("preview").hidden = false;
+      $("analyze").disabled = false;
+      $("empty-result").hidden = false;
+      $("results").hidden = true;
+      showNotice();
+    }
+
+    function setLoading(loading) {
+      isLoading = loading;
+      $("analyze").disabled = loading || !selectedFile;
+      input.disabled = loading;
+      $("button-icon").innerHTML = loading ? '<span class="spinner"></span>' : "✦";
+      $("button-text").textContent = loading ? "Analyse en cours…" : "Analyser l'image";
+      dropzone.setAttribute("aria-busy", String(loading));
+    }
+
+    function renderResult(data) {
+      $("verdict").textContent = data.verdict;
+      $("uncertain-note").hidden = data.verdict.toLowerCase() !== "incertain";
+      const ranking = $("ranking");
+      ranking.replaceChildren();
+
+      for (const candidate of data.top3) {
+        const percentage = Math.max(0, Math.min(100, Math.round(candidate.confiance * 100)));
+        const item = document.createElement("li");
+        item.className = "ranking-item";
+
+        const label = document.createElement("div");
+        label.className = "ranking-label";
+        const name = document.createElement("strong");
+        name.textContent = candidate.classe;
+        const score = document.createElement("span");
+        score.textContent = `${percentage} %`;
+        label.append(name, score);
+
+        const bar = document.createElement("div");
+        bar.className = "bar";
+        bar.setAttribute("aria-label", `${candidate.classe} : ${percentage} %`);
+        const fill = document.createElement("div");
+        fill.className = "bar-fill";
+        fill.style.width = `${percentage}%`;
+        bar.append(fill);
+        item.append(label, bar);
+        ranking.append(item);
+      }
+
+      $("empty-result").hidden = true;
+      $("results").hidden = false;
+    }
+
+    input.addEventListener("change", event => selectFile(event.target.files[0]));
+    for (const eventName of ["dragenter", "dragover"]) {
+      dropzone.addEventListener(eventName, event => {
+        event.preventDefault();
+        if (!isLoading) dropzone.classList.add("is-dragging");
+      });
+    }
+    for (const eventName of ["dragleave", "drop"]) {
+      dropzone.addEventListener(eventName, event => {
+        event.preventDefault();
+        dropzone.classList.remove("is-dragging");
+      });
+    }
+    dropzone.addEventListener("drop", event => {
+      if (!isLoading) selectFile(event.dataTransfer.files[0]);
+    });
+
+    $("analyze").addEventListener("click", async () => {
+      if (!selectedFile || isLoading) return;
+      if (!API || API === "__API_URL__") {
+        showNotice("Le service d'analyse n'est pas encore configuré.");
+        return;
+      }
+
+      setLoading(true);
+      showNotice();
+      try {
+        const formData = new FormData();
+        formData.append("file", selectedFile);
+        const response = await fetch(`${API.replace(/\/$/, "")}/predict`, {
+          method: "POST",
+          body: formData
+        });
+        if (!response.ok) throw new Error(`Erreur du service (${response.status}).`);
+        const result = await response.json();
+        if (typeof result.verdict !== "string" || !Array.isArray(result.top3)) {
+          throw new Error("La réponse du service est invalide.");
+        }
+        renderResult(result);
+      } catch (error) {
+        console.error("Échec de l'analyse de l'image :", error);
+        showNotice(error.message || "Impossible de joindre le service. Réessayez dans un instant.");
+      } finally {
+        setLoading(false);
+      }
+    });
+  </script>
 </body>
 </html>
